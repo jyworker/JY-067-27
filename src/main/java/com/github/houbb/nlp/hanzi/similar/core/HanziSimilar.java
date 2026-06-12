@@ -2,8 +2,11 @@ package com.github.houbb.nlp.hanzi.similar.core;
 
 import com.github.houbb.nlp.hanzi.similar.api.IHanziSimilar;
 import com.github.houbb.nlp.hanzi.similar.api.IHanziSimilarContext;
+import com.github.houbb.nlp.hanzi.similar.support.data.UserDefineData;
 
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 汉字相似度算法核心实现
@@ -26,11 +29,31 @@ public class HanziSimilar implements IHanziSimilar {
             return 1.0;
         }
 
-        //2. 是否用户自定义
+        //2. 是否用户自定义（精确匹配优先）
         Map<String, Double> defineMap = context.userDefineData().dataMap();
         String defineKey = charOne+charTwo;
         if(defineMap.containsKey(defineKey)) {
             return defineMap.get(defineKey);
+        }
+
+        //2.1 用户自定义通配符匹配
+        if(context.userDefineData() instanceof UserDefineData) {
+            UserDefineData userDefineData = (UserDefineData) context.userDefineData();
+            List<UserDefineData.WildcardRule> wildcardRules = userDefineData.wildcardRules();
+            if(wildcardRules != null && !wildcardRules.isEmpty()) {
+                String bushouOne = context.bushouData().dataMap().get(charOne);
+                String bushouTwo = context.bushouData().dataMap().get(charTwo);
+                
+                for(UserDefineData.WildcardRule rule : wildcardRules) {
+                    Pattern pattern = rule.pattern();
+                    if(bushouOne != null && bushouTwo != null) {
+                        if(pattern.matcher(bushouOne).matches() 
+                                && pattern.matcher(bushouTwo).matches()) {
+                            return rule.score();
+                        }
+                    }
+                }
+            }
         }
 
         //3. 通过权重计算获取
